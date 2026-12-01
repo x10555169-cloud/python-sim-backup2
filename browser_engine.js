@@ -48,6 +48,8 @@
       }
       const py = await window.loadPyodide({ indexURL: PYODIDE_URL });
       for (const f of ["simulation.py", "des.py"]) {   // 統計分析 + 離散事件模擬，都是 GitHub 上的同一份 Python 檔
+        const embedded = (window.EMBEDDED_PY || {})[f];  // 單一 html 檔版本：Python 程式直接包在網頁裡
+        if (embedded) { py.FS.writeFile(f, embedded); continue; }
         const r = await fetch(`${f}?t=${Date.now()}`);
         if (!r.ok) throw new Error(`讀不到 ${f}（請確認已上傳到 GitHub）`);
         py.FS.writeFile(f, await r.text());

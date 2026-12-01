@@ -1,7 +1,8 @@
 -- =====================================================================================
--- 模擬結果資料庫（新的 Supabase 專案用，跟老師收集資料的資料庫分開）
+-- 模擬結果資料表（加在班級的 Supabase 資料庫裡，例如乙班；跟學生掃碼的資料放在同一個資料庫）
 --
--- 用法：Supabase 專案 → 左邊 SQL Editor → New query → 整份貼上 → Run（只要執行一次；重跑也不會壞）
+-- 用法：班級的 Supabase 專案 → 左邊 SQL Editor → New query → 整份貼上 → Run（只要執行一次；重跑也不會壞）
+-- 只會新增／設定下面三張 sim_ 開頭的表和 save_simulation 函式，不會改到原本的 event、station_flow、station_wip 等表
 --
 -- 三張表：
 --   sim_run      每存一次 = 一筆（組別、場次、設定、完成時間、產線 Cycle Time、瓶頸、產線 WIP…）
@@ -13,6 +14,19 @@
 --   要存資料只能呼叫 save_simulation()：資料庫會先檢查格式和數字合不合理，三張表一起寫入（要嘛全部成功、要嘛全部不寫）
 --   同一個結果存第二次不會重複，會回傳之前那一筆的編號
 -- =====================================================================================
+
+-- ---------------------------------------------------------------- 保護：資料庫裡已經有同名、但不是這個系統建的表 → 停下來，什麼都不改
+do $$
+declare
+  t text; c text;
+begin
+  for t, c in values ('sim_run', 'fingerprint'), ('sim_station', 'util_pct'), ('sim_rep', 'rep_no') loop
+    if to_regclass('public.' || t) is not null and not exists (
+         select 1 from information_schema.columns where table_schema = 'public' and table_name = t and column_name = c) then
+      raise exception '資料庫裡已經有一張叫 % 的表，但不是模擬系統建的。為了不蓋掉原本的資料，已經停止，什麼都沒有改。請把表名告訴負責的人。', t;
+    end if;
+  end loop;
+end $$;
 
 create table if not exists public.sim_run (
   id                   bigint generated always as identity primary key,

@@ -2,7 +2,9 @@
 // 只讀取（GET），金鑰是公開的 publishable key（資料庫設定成只能讀）
 (() => {
   const $ = (id) => document.getElementById(id);
-  const C = window.SIM_DB || {};
+  // 跟網站同一個資料庫（config.js）；sim_db_config.js 有填才用另一個
+  const A = window.APP_CONFIG || {}, SD = window.SIM_DB || {};
+  const C = SD.URL ? { URL: SD.URL, KEY: SD.KEY } : { URL: A.SUPABASE_URL, KEY: A.SUPABASE_KEY };
   const BASE = (C.URL || "").replace(/\/$/, "") + "/rest/v1/";
   const KEY = C.KEY || "";
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -44,8 +46,8 @@
 
   let runs = [], rows = [], tab = "py";
 
-  $("saUrl").textContent = C.URL ? BASE : "（還沒設定 sim_db_config.js）";
-  $("saKey").textContent = KEY || "（還沒設定 sim_db_config.js）";
+  $("saUrl").textContent = C.URL ? BASE : "（還沒設定 config.js）";
+  $("saKey").textContent = KEY || "（還沒設定 config.js）";
 
   // 目前的查詢條件 → [表名, {參數}]
   function query() {
@@ -135,7 +137,7 @@ console.table(data);`;
   }
 
   async function run() {
-    if (!C.URL || !KEY) { $("saMsg").textContent = "還沒設定模擬資料庫（sim_db_config.js）"; return; }
+    if (!C.URL || !KEY) { $("saMsg").textContent = "還沒設定資料庫（config.js）"; return; }
     refreshUI();
     $("saGo").disabled = true; $("saMsg").textContent = "查詢中…";
     try {
@@ -146,7 +148,7 @@ console.table(data);`;
       $("saMsg").textContent = "";
       render();
     } catch (e) {
-      $("saMsg").textContent = `查詢失敗：${e.message === "Failed to fetch" ? "連不到模擬資料庫，請檢查網路或 sim_db_config.js" : e.message}`;
+      $("saMsg").textContent = `查詢失敗：${e.message === "Failed to fetch" ? "連不到資料庫，請檢查網路或 config.js" : e.message}`;
     } finally { $("saGo").disabled = false; }
   }
 
@@ -166,7 +168,7 @@ console.table(data);`;
       $("saRun").innerHTML = '<option value="">全部</option>' + runs.map((x) => `<option value="${x.id}"${String(x.id) === cur ? " selected" : ""}>#${x.id}　${esc(x.group_id)} ${esc(x.round_label || x.round)}｜${esc(x.settings_text || "")}</option>`).join("");
     } catch (e) {
       $("conn").textContent = "連線失敗"; $("conn").className = "pill bad";
-      $("saMsg").textContent = `連線失敗：${e.message === "Failed to fetch" ? "連不到模擬資料庫，請檢查網路或 sim_db_config.js" : e.message}`;
+      $("saMsg").textContent = `連線失敗：${e.message === "Failed to fetch" ? "連不到資料庫，請檢查網路或 config.js" : e.message}`;
     }
   }
 

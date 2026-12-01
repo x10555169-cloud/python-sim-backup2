@@ -498,17 +498,17 @@
     } finally { runBusy = false; $("desRun").disabled = !model; }
   }
 
-  // ================= 存到資料庫（模擬結果資料庫，跟老師的資料庫分開；設定在 sim_db_config.js）
+  // ================= 存到資料庫（預設存到 config.js 的同一個資料庫；sim_db_config.js 有填才存到別的資料庫）
   //   防呆：沒跑過不能存、跑完又改了設定不能存、同一次結果只能存一次、存之前要確認、存的途中不能重按
   const SIM_DB = window.SIM_DB || {};
-  const DB_URL = (SIM_DB.URL || "").replace(/\/$/, ""), DB_KEY = SIM_DB.KEY || "";
+  const DB_URL = (SIM_DB.URL || C.SUPABASE_URL || "").replace(/\/$/, ""), DB_KEY = SIM_DB.KEY || (SIM_DB.URL ? "" : C.SUPABASE_KEY) || "";
   let lastRun = null, dbBusy = false;
   // 目前畫面上所有設定（組別、場次、資料來源、分布、組數、次數、種子、人數、倍率、站前設定、產線 WIP 上限）
   const inputSig = () => JSON.stringify([target(), params()]);
   function dbButton() {
     const b = $("desSave");
     if (!b) return;
-    if (!DB_URL || !DB_KEY) { b.disabled = true; b.title = "還沒設定模擬資料庫（sim_db_config.js）"; b.textContent = "💾 存到資料庫"; return; }
+    if (!DB_URL || !DB_KEY) { b.disabled = true; b.title = "還沒設定資料庫（config.js）"; b.textContent = "💾 存到資料庫"; return; }
     if (dbBusy) { b.disabled = true; b.textContent = "存檔中…"; return; }
     if (!lastRun) { b.disabled = true; b.title = "先按「跑模擬」，跑完才能存"; b.textContent = "💾 存到資料庫"; return; }
     if (lastRun.dbId) { b.disabled = true; b.title = "這次的結果已經存過了"; b.textContent = `✓ 已存（#${lastRun.dbId}）`; return; }
@@ -546,7 +546,7 @@
   function dbError(j, status) {
     const msg = (j && (j.message || j.error)) || `HTTP ${status}`;
     if (/check constraint/.test(msg)) return "有數字不在合理範圍，資料庫沒有存（例如要生產幾組要在 1～200、模擬幾次要在 10～2000）";
-    if (/permission denied|Could not find the function|PGRST202/.test(msg)) return "模擬資料庫還沒建好表，請先在 Supabase 執行 sim_db_schema.sql";
+    if (/permission denied|Could not find the function|PGRST202/.test(msg)) return "這個資料庫還沒建模擬結果的表，請先在 Supabase 執行 sim_db_schema.sql";
     return msg;
   }
   async function saveToDb() {
@@ -568,12 +568,12 @@
       });
       let j = null; try { j = await res.json(); } catch {}
       if (!res.ok) throw new Error(dbError(j, res.status));
-      if (!j || j.id == null) throw new Error("資料庫的回應不正確，請確認 sim_db_config.js 的網址是模擬資料庫");
+      if (!j || j.id == null) throw new Error("資料庫的回應不正確，請確認這個資料庫已經執行過 sim_db_schema.sql");
       L.dbId = j.id;
       if (L.rec) { L.rec.dbId = j.id; persist(); renderRecords(); }
       $("desMsg").textContent = j.duplicate ? `這個結果之前已經存過了（第 ${j.id} 筆），沒有重複存` : `已存到資料庫：第 ${j.id} 筆`;
     } catch (e) {
-      $("desMsg").textContent = `存檔失敗：${e.message === "Failed to fetch" ? "連不到模擬資料庫，請檢查網路或 sim_db_config.js 的網址" : e.message}`;
+      $("desMsg").textContent = `存檔失敗：${e.message === "Failed to fetch" ? "連不到資料庫，請檢查網路或 config.js 的網址" : e.message}`;
     } finally { dbBusy = false; dbButton(); }
   }
   if ($("desSave")) { $("desSave").onclick = saveToDb; dbButton(); }
